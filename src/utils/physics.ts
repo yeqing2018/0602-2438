@@ -1,4 +1,4 @@
-import type { BallState, ShotConfig, WallPlayer } from './constants'
+import type { BallState, ShotConfig, WallPlayer, Player, FreeKickScene } from './constants'
 import { BALL_START, GOAL, PHYSICS, WALL } from './constants'
 
 export function createInitialBall(): BallState {
@@ -11,40 +11,91 @@ export function createInitialBall(): BallState {
     vz: 0,
     spinX: 0,
     spinY: 0,
+    spinZ: 0,
+    wobble: 0,
+    shotType: 'curve',
     active: false,
     trail: [],
   }
 }
 
-export function initializeBallVelocity(ball: BallState, config: ShotConfig): BallState {
-  const angleRad = (config.angle * Math.PI) / 180
-  const speed = PHYSICS.initialSpeedY
-  const verticalSpeed = PHYSICS.initialSpeedZ
+export function initializeBallVelocity(
+  ball: BallState,
+  config: ShotConfig,
+  player?: Player,
+  scene?: FreeKickScene,
+): BallState {
+  const playerCurve = player?.attributes.curve ?? 80
+  const playerPower = player?.attributes.power ?? 80
+  const playerAccuracy = player?.attributes.accuracy ?? 80
+  const playerMental = player?.attributes.mental ?? 80
 
-  let baseVx = Math.sin(angleRad) * speed
-  let baseVy = -Math.cos(angleRad) * speed
+  const sceneAngle = scene?.angle ?? 0
+  const distanceFactor = scene ? Math.max(0.7, 1 - (scene.distance - 16) * 0.01) : 1
+
+  const accuracyNoise = (1 - playerAccuracy / 100) * (Math.random() - 0.5) * 8
+  const mentalFactor = scene?.matchMoment === 'last_minute' ? playerMental / 100 : 1
+  const finalAngle = (config.angle + sceneAngle + accuracyNoise) * mentalFactor
+
+  const angleRad = (finalAngle * Math.PI) / 180
+  const powerMultiplier = 0.7 + (config.power / 100) * 0.6 + (playerPower / 100) * 0.4
+  const baseSpeed = PHYSICS.initialSpeedY * powerMultiplier * distanceFactor
+  const verticalSpeed = PHYSICS.initialSpeedZ * powerMultiplier * (0.8 + config.spin / 200)
+
+  let baseVx = Math.sin(angleRad) * baseSpeed
+  let baseVy = -Math.cos(angleRad) * baseSpeed
   let baseVz = verticalSpeed
 
   let spinX = 0
   let spinY = 0
+  let spinZ = 0
+  let wobble = 0
+  let shotType: BallState['shotType'] = 'curve'
+  let dragFactor = 1
+
+  const curveFactor = (playerCurve / 100) * (config.spin / 100)
 
   switch (config.footType) {
     case 'inside':
-      spinX = -config.spin * 0.8
-      spinY = config.spin * 0.3
+      spinX = -config.spin * 0.8 * curveFactor
+      spinY = config.spin * 0.3 * curveFactor
+      spinZ = config.spin * 0.5
       baseVx -= config.spin * 0.02
       baseVz += config.spin * 0.01
+      shotType = 'curve'
       break
     case 'outside':
-      spinX = config.spin * 0.8
-      spinY = -config.spin * 0.3
+      spinX = config.spin * 0.8 * curveFactor
+      spinY = -config.spin * 0.3 * curveFactor
+      spinZ = -config.spin * 0.5
       baseVx += config.spin * 0.02
       baseVz += config.spin * 0.01
+      shotType = 'curve'
       break
     case 'instep':
-      spinX = config.spin * 0.2
-      spinY = config.spin * 0.6
-      baseVz += config.spin * 0.03
+      if (config.spin > 60) {
+        spinX = config.spin * 0.1
+        spinY = config.spin * 0.6
+        spinZ = 0
+        wobble = (config.spin - 50) * PHYSICS.knuckleWobble * 0.02
+        baseVz += config.spin * 0.03
+        dragFactor = 1.05
+        shotType = 'knuckle'
+      } else if (config.spin > 30) {
+        spinX = config.spin * 0.15
+        spinY = config.spin * 0.8
+        spinZ = 0
+        baseVz += config.spin * 0.025
+        shotType = 'dip'
+      } else {
+        spinX = config.spin * 0.2
+        spinY = config.spin * 0.4
+        spinZ = 0
+        baseVx *= 1.1
+        baseVy *= 1.1
+        baseVz *= 0.9
+        shotType = 'power'
+      }
       break
   }
 
@@ -58,6 +109,9 @@ export function initializeBallVelocity(ball: BallState, config: ShotConfig): Bal
     vz: baseVz,
     spinX,
     spinY,
+    spinZ,
+    wobble,
+    shotType,
     active: true,
     trail: [],
   }
@@ -67,15 +121,30 @@ export function updateBallPhysics(ball: BallState): BallState {
   if (!ball.active) return ball
 
   const newTrail = [...ball.trail, { x: ball.x, y: ball.y, z: ball.z }]
-  if (newTrail.length > 30) newTrail.shift()
+  if (newTrail.length > 40) newTrail.shift()
 
   const magnusX = ball.spinX * PHYSICS.spinFactor * ball.vy
   const magnusY = ball.spinY * PHYSICS.spinFactor * ball.vx
+  const magnusZ = ball.spinZ * PHYSICS.spinFactor * ball.vx * 0.5
   const lift = ball.spinY * PHYSICS.spinFactor * 0.5
 
-  let newVx = (ball.vx + magnusX) * PHYSICS.airResistance
-  let newVy = (ball.vy + magnusY) * PHYSICS.airResistance
-  let newVz = (ball.vz + lift - PHYSICS.gravity) * PHYSICS.airResistance
+  let wobbleX = 0
+  let wobbleZ = 0
+  if (ball.shotType === 'knuckle' && ball.wobble > 0) {
+    wobbleX = Math.sin(ball.trail.length * 0.5) * ball.wobble
+    wobbleZ = Math.cos(ball.trail.length * 0.4) * ball.wobble * 0.5
+  }
+
+  let dipEffect = 0
+  if (ball.shotType === 'dip' && ball.y < 350) {
+    dipEffect = (350 - ball.y) * PHYSICS.dipFactor
+  }
+
+  const airResistance = ball.shotType === 'knuckle' ? PHYSICS.airResistance * 0.99 : PHYSICS.airResistance
+
+  let newVx = (ball.vx + magnusX + wobbleX) * airResistance
+  let newVy = (ball.vy + magnusY) * airResistance
+  let newVz = (ball.vz + lift + magnusZ + wobbleZ - PHYSICS.gravity - dipEffect) * airResistance
 
   let newX = ball.x + newVx
   let newY = ball.y + newVy
@@ -83,9 +152,9 @@ export function updateBallPhysics(ball: BallState): BallState {
 
   if (newZ < 0) {
     newZ = 0
-    newVz = -newVz * 0.5
-    newVx *= 0.7
-    newVy *= 0.7
+    newVz = -newVz * 0.4
+    newVx *= 0.6
+    newVy *= 0.6
   }
 
   return {
@@ -100,17 +169,24 @@ export function updateBallPhysics(ball: BallState): BallState {
   }
 }
 
-export function generateWallPlayers(): WallPlayer[] {
+export function generateWallPlayers(count: number, sceneAngle: number = 0): WallPlayer[] {
   const players: WallPlayer[] = []
-  const totalWidth = WALL.playerCount * WALL.playerWidth
-  const startX = (900 - totalWidth) / 2
+  const totalWidth = count * WALL.playerWidth
+  const centerX = 900 / 2 + sceneAngle * 1.5
+  const startX = centerX - totalWidth / 2
 
-  for (let i = 0; i < WALL.playerCount; i++) {
+  for (let i = 0; i < count; i++) {
+    const heightVariation = Math.random() * 20 - 10
+    const baseHeight = WALL.playerHeight + heightVariation
     players.push({
-      x: startX + i * WALL.playerWidth,
+      x: startX + i * WALL.playerWidth + (Math.random() - 0.5) * 4,
       y: WALL.y,
       width: WALL.playerWidth,
-      height: WALL.playerHeight,
+      height: baseHeight,
+      baseHeight,
+      jumpTiming: Math.random() * 20 - 10,
+      jumpHeight: WALL.jumpHeight + Math.random() * 15,
+      sideOffset: (Math.random() - 0.5) * 6,
     })
   }
   return players
@@ -118,20 +194,21 @@ export function generateWallPlayers(): WallPlayer[] {
 
 export function checkWallCollision(ball: BallState, players: WallPlayer[], time: number): boolean {
   const ballRadius = 12 + ball.z * 0.05
-  const jumpOffset = Math.max(0, Math.sin((time - 30) * 0.08) * WALL.jumpHeight)
 
   for (const player of players) {
+    const jumpT = Math.max(0, Math.sin((time - 30 + player.jumpTiming) * 0.08))
+    const jumpOffset = jumpT * player.jumpHeight
     const playerTop = player.y - player.height + jumpOffset
     const playerBottom = player.y + jumpOffset
-    const playerLeft = player.x
-    const playerRight = player.x + player.width
+    const playerLeft = player.x + player.sideOffset
+    const playerRight = player.x + player.width + player.sideOffset
 
     if (
       ball.x + ballRadius > playerLeft &&
       ball.x - ballRadius < playerRight &&
       ball.y + ballRadius > playerTop &&
       ball.y - ballRadius < playerBottom &&
-      ball.z < 2.2
+      ball.z < 2.5
     ) {
       return true
     }
@@ -148,7 +225,7 @@ export function checkGoal(ball: BallState): { scored: boolean; position: { x: nu
 
   const inGoalX = ball.x > goalLeft + ballRadius && ball.x < goalRight - ballRadius
   const inGoalY = ball.y > goalTop && ball.y < goalBottom
-  const atGoalLine = ball.y <= GOAL.y + 10
+  const atGoalLine = ball.y <= GOAL.y + 15
 
   if (inGoalX && inGoalY && atGoalLine) {
     const relX = (ball.x - goalLeft) / GOAL.width
@@ -164,11 +241,11 @@ export function checkGoal(ball: BallState): { scored: boolean; position: { x: nu
 
 export function isBallOutOfBounds(ball: BallState): boolean {
   return (
-    ball.x < -50 ||
-    ball.x > 950 ||
-    ball.y < -50 ||
-    ball.y > 700 ||
-    (Math.abs(ball.vx) < 0.1 && Math.abs(ball.vy) < 0.1 && ball.z < 0.5 && ball.active)
+    ball.x < -100 ||
+    ball.x > 1000 ||
+    ball.y < -100 ||
+    ball.y > 750 ||
+    (Math.abs(ball.vx) < 0.08 && Math.abs(ball.vy) < 0.08 && ball.z < 0.3 && ball.active && ball.trail.length > 60)
   )
 }
 
@@ -181,4 +258,22 @@ export function project3D(x: number, y: number, z: number): { px: number; py: nu
   const px = centerX + (x - centerX) * scale
   const py = centerY + (y - centerY) * scale * 0.8 - z * 25 * scale
   return { px, py, scale }
+}
+
+export function calculateScore(
+  baseScore: number,
+  spin: number,
+  accuracy: number,
+  scene: FreeKickScene,
+): number {
+  const spinBonus = Math.floor(Math.abs(spin) * 0.5)
+  const difficultyMultiplier = {
+    easy: 1,
+    medium: 1.3,
+    hard: 1.7,
+    legendary: 2.5,
+  }[scene.difficulty]
+  const momentBonus = scene.matchMoment === 'last_minute' ? 1.5 : scene.matchMoment === 'important' ? 1.2 : 1
+
+  return Math.floor((baseScore + spinBonus) * difficultyMultiplier * momentBonus)
 }

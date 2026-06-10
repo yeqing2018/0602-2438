@@ -79,6 +79,30 @@ function selectFoot(type: FootType) {
           </div>
 
           <div class="bg-white/10 backdrop-blur-sm rounded-xl p-4 border border-white/10">
+            <div class="flex justify-between items-center mb-3">
+              <label class="text-sm font-semibold text-white/90">射门力量</label>
+              <span class="text-orange-400 font-black text-lg">{{ shotConfig.power }}%</span>
+            </div>
+            <input
+              type="range"
+              v-model.number="shotConfig.power"
+              :min="30"
+              :max="100"
+              :step="1"
+              :disabled="gameState.isShooting"
+              class="w-full h-2 bg-white/20 rounded-full appearance-none cursor-pointer
+                     [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-5
+                     [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:bg-orange-400
+                     [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:shadow-lg
+                     [&::-webkit-slider-thumb]:cursor-pointer disabled:opacity-50"
+            />
+            <div class="flex justify-between text-xs text-white/50 mt-1">
+              <span>轻巧</span>
+              <span>暴力</span>
+            </div>
+          </div>
+
+          <div class="bg-white/10 backdrop-blur-sm rounded-xl p-4 border border-white/10">
             <label class="text-sm font-semibold text-white/90 block mb-3">脚法选择</label>
             <div class="grid grid-cols-3 gap-2">
               <button

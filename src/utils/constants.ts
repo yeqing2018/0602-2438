@@ -1,8 +1,31 @@
 export type FootType = 'inside' | 'outside' | 'instep'
+export type ShotType = 'curve' | 'knuckle' | 'dip' | 'power'
+export type SceneDifficulty = 'easy' | 'medium' | 'hard' | 'legendary'
+export type MatchMoment = 'normal' | 'important' | 'last_minute' | 'penalty_shootout'
+export type Environment = 'day' | 'sunset' | 'night'
+export type GameMode = 'quick' | 'training' | 'competition' | 'challenge'
+
+export interface PlayerAttributes {
+  curve: number
+  power: number
+  accuracy: number
+  mental: number
+}
+
+export interface Player {
+  id: string
+  name: string
+  avatar: string
+  country: string
+  attributes: PlayerAttributes
+  description: string
+  unlocked: boolean
+}
 
 export interface ShotConfig {
   angle: number
   spin: number
+  power: number
   footType: FootType
 }
 
@@ -15,6 +38,9 @@ export interface BallState {
   vz: number
   spinX: number
   spinY: number
+  spinZ: number
+  wobble: number
+  shotType: ShotType
   active: boolean
   trail: { x: number; y: number; z: number }[]
 }
@@ -22,10 +48,15 @@ export interface BallState {
 export interface GameState {
   currentRound: number
   totalScore: number
-  roundResult: 'pending' | 'goal' | 'miss'
+  roundResult: 'pending' | 'goal' | 'miss' | 'saved'
   isShooting: boolean
   showResult: boolean
   lastScore: number
+  goals: number
+  attempts: number
+  mode: GameMode
+  currentPlayerId: string | null
+  currentSceneId: string | null
 }
 
 export interface WallPlayer {
@@ -33,6 +64,47 @@ export interface WallPlayer {
   y: number
   width: number
   height: number
+  baseHeight: number
+  jumpTiming: number
+  jumpHeight: number
+  sideOffset: number
+}
+
+export interface GoalkeeperState {
+  x: number
+  y: number
+  targetX: number
+  diveDirection: 'left' | 'right' | 'center' | null
+  diveProgress: number
+  reactionFrame: number
+  hasReacted: boolean
+  height: number
+  saved: boolean
+}
+
+export interface FreeKickScene {
+  id: string
+  name: string
+  description: string
+  distance: number
+  angle: number
+  wallPlayerCount: number
+  goalkeeperLevel: number
+  difficulty: SceneDifficulty
+  matchMoment: MatchMoment
+  environment: Environment
+  baseScore: number
+}
+
+export interface LeaderboardEntry {
+  id: string
+  playerName: string
+  mode: GameMode
+  score: number
+  goals: number
+  attempts: number
+  date: string
+  playerId: string
 }
 
 export const CANVAS_WIDTH = 900
@@ -60,12 +132,21 @@ export const WALL = {
   jumpHeight: 30,
 }
 
+export const GOALKEEPER = {
+  baseY: 120,
+  width: 40,
+  height: 110,
+  diveRange: 120,
+}
+
 export const PHYSICS = {
   gravity: 0.35,
   airResistance: 0.995,
   spinFactor: 0.008,
   initialSpeedY: 14,
   initialSpeedZ: 8,
+  knuckleWobble: 0.4,
+  dipFactor: 0.015,
 }
 
 export const COLORS = {
@@ -73,6 +154,10 @@ export const COLORS = {
   grassDark: '#2d5a27',
   skyTop: '#87ceeb',
   skyBottom: '#b0e0e6',
+  sunsetTop: '#ff7e5f',
+  sunsetBottom: '#feb47b',
+  nightTop: '#0a1628',
+  nightBottom: '#1a2a4a',
   goalPost: '#ffffff',
   goalNet: 'rgba(255, 255, 255, 0.3)',
   ball: '#ffffff',
@@ -80,5 +165,7 @@ export const COLORS = {
   wallPlayer: '#1e3a5f',
   wallPlayerSkin: '#e8b89d',
   wallShorts: '#ffffff',
+  goalkeeper: '#22c55e',
+  goalkeeperShorts: '#16a34a',
   line: '#ffffff',
 }
