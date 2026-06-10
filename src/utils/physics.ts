@@ -74,7 +74,7 @@ export function updateBallPhysics(ball: BallState): BallState {
   const lift = ball.spinY * PHYSICS.spinFactor * 0.5
 
   let newVx = (ball.vx + magnusX) * PHYSICS.airResistance
-  let newVy = ball.vy * PHYSICS.airResistance
+  let newVy = (ball.vy + magnusY) * PHYSICS.airResistance
   let newVz = (ball.vz + lift - PHYSICS.gravity) * PHYSICS.airResistance
 
   let newX = ball.x + newVx
@@ -118,7 +118,7 @@ export function generateWallPlayers(): WallPlayer[] {
 
 export function checkWallCollision(ball: BallState, players: WallPlayer[], time: number): boolean {
   const ballRadius = 12 + ball.z * 0.05
-  const jumpOffset = Math.sin(time * 0.01) * 0
+  const jumpOffset = Math.max(0, Math.sin((time - 30) * 0.08) * WALL.jumpHeight)
 
   for (const player of players) {
     const playerTop = player.y - player.height + jumpOffset

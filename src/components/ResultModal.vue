@@ -42,7 +42,7 @@ const emit = defineEmits<{
           v-if="gameState.roundResult === 'goal'"
           class="text-2xl font-bold text-white/90 mb-6"
         >
-          <span class="text-yellow-400">+{{ 100 + Math.floor(50 * 0.5) }}</span> 分！
+          <span class="text-yellow-400">+{{ gameState.lastScore }}</span> 分！
           精彩的任意球！
         </div>
         <div v-else class="text-xl font-bold text-white/70 mb-6">

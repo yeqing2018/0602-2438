@@ -25,6 +25,7 @@ export interface GameState {
   roundResult: 'pending' | 'goal' | 'miss'
   isShooting: boolean
   showResult: boolean
+  lastScore: number
 }
 
 export interface WallPlayer {

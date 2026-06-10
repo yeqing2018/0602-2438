@@ -9,6 +9,7 @@ export function useGameState() {
     roundResult: 'pending',
     isShooting: false,
     showResult: false,
+    lastScore: 0,
   })
 
   const shotConfig = reactive<ShotConfig>({
@@ -51,7 +52,8 @@ export function useGameState() {
       ball.active = false
       gameState.isShooting = false
       gameState.roundResult = 'goal'
-      gameState.totalScore += 100 + Math.floor(Math.abs(shotConfig.spin) * 0.5)
+      gameState.lastScore = 100 + Math.floor(Math.abs(shotConfig.spin) * 0.5)
+      gameState.totalScore += gameState.lastScore
       goalPosition.value = goalResult.position
       gameState.showResult = true
       return
@@ -70,6 +72,7 @@ export function useGameState() {
     gameState.roundResult = 'pending'
     gameState.showResult = false
     gameState.isShooting = false
+    gameState.lastScore = 0
     goalPosition.value = null
     Object.assign(ball, createInitialBall())
     wallPlayers.value = generateWallPlayers()
@@ -81,6 +84,7 @@ export function useGameState() {
     gameState.roundResult = 'pending'
     gameState.showResult = false
     gameState.isShooting = false
+    gameState.lastScore = 0
     goalPosition.value = null
     shotConfig.angle = 0
     shotConfig.spin = 50
