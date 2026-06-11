@@ -3,7 +3,7 @@ export type ShotType = 'curve' | 'knuckle' | 'dip' | 'power'
 export type SceneDifficulty = 'easy' | 'medium' | 'hard' | 'legendary'
 export type MatchMoment = 'normal' | 'important' | 'last_minute' | 'penalty_shootout'
 export type Environment = 'day' | 'sunset' | 'night'
-export type GameMode = 'quick' | 'training' | 'competition' | 'challenge'
+export type GameMode = 'quick' | 'training' | 'competition' | 'challenge' | 'free' | 'versus'
 
 export interface PlayerAttributes {
   curve: number
@@ -106,6 +106,33 @@ export interface LeaderboardEntry {
   date: string
   playerId: string
 }
+
+export interface VersusPlayer {
+  id: string
+  name: string
+  avatar: string
+  playerId: string
+  score: number
+  goals: number
+  attempts: number
+  isOnline: boolean
+  isReady: boolean
+}
+
+export interface VersusRoom {
+  id: string
+  name: string
+  players: VersusPlayer[]
+  maxPlayers: number
+  currentRound: number
+  totalRounds: number
+  status: 'waiting' | 'playing' | 'finished'
+  currentTurn: string
+  createdAt: number
+}
+
+export type NetworkStatus = 'disconnected' | 'connecting' | 'connected' | 'error'
+export type VersusMatchResult = 'win' | 'lose' | 'draw' | null
 
 export const CANVAS_WIDTH = 900
 export const CANVAS_HEIGHT = 600

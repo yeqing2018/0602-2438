@@ -63,11 +63,11 @@ const modes = [
   },
 ]
 
-function selectMode(modeId: string) {
-  if (modeId === 'free') {
-    router.push({ name: 'player-select', query: { mode: modeId } })
+function selectMode(mode: any) {
+  if (mode.isVersus) {
+    router.push({ name: mode.route })
   } else {
-    router.push({ name: 'player-select', query: { mode: modeId } })
+    router.push({ name: mode.route, query: { mode: mode.id } })
   }
 }
 
@@ -126,7 +126,7 @@ function goToLeaderboard() {
             :key="mode.id"
             class="group relative cursor-pointer col-span-1"
             :class="{ 'md:col-span-2 lg:col-span-1': mode.id === 'quick' }"
-            @click="selectMode(mode.id)"
+            @click="selectMode(mode)"
           >
             <div
               class="absolute -inset-0.5 bg-gradient-to-r rounded-3xl opacity-0 group-hover:opacity-100

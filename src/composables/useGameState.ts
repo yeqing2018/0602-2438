@@ -56,7 +56,11 @@ export function useGameState() {
       case 'challenge':
         sceneList.value = getRandomScenes(10, CHALLENGE_SCENES)
         break
+      case 'versus':
+        sceneList.value = getRandomScenes(5, COMPETITION_SCENES)
+        break
       case 'quick':
+      case 'free':
       default:
         sceneList.value = getRandomScenes(5, SCENES)
         break
